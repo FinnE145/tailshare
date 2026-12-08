@@ -1,6 +1,6 @@
 {
-  "template": "00fc320",
+  "template": "81f5d89",
   "mode": "full",
   "modules": ["frontend", "laptop", "dev-server", "two-checkouts"],
-  "updated": "2026-11-16"
+  "updated": "2026-12-08"
 }
