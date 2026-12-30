@@ -48,6 +48,9 @@ Verify (laptop, 2026-11-19), Finn's calls:
 - **The Windows app now follows the Mac's `hub` rule**: an address is used only when it is a listed peer's or in 100.64.0.0/10; any other address means no mobiles and is never asked. Before, Windows asked whatever address the setting held.
 - **Get from tailshare asks before it downloads, and shows some files instead of saving them** (kept): a file or bundle first shows `Download from <computer>?` (`Download files from <computer>?` for a bundle) with its name and size, and Cancel leaves it held until its time runs out. An image, a PDF or text opens in Quick Look; anything else, and an unzipped bundle, goes to the Save picker.
 
+Server (fix, 2026-12-30):
+- **The compose file mounts `/run/tailscale/`, not the socket in it.** Mounting the socket left the hub unable to reach tailscaled after any Tailscale restart, so it stopped listening until its container was restarted (2026-12-29).
+
 ## Decisions (Finn, 2026-11-18)
 - Shortcuts in both directions; no phone notification; a manual pull is fine.
 - A hub on the server, which is always on. A phone or iPad **registers itself the first time either Shortcut runs**, so every computer can offer it as a target without a send in the other direction first (people used to AirDrop won't put up with a two-way setup).
@@ -114,7 +117,10 @@ A `net10.0` console app over `Tailshare.Core`, added to `windows/Tailshare.sln`.
 - Logs requests by device name and endpoint only.
 - **Deploy files in the repo** (`windows/Tailshare.Hub/deploy/`), with no real names or addresses in them:
   - `Dockerfile`: builds from `windows/` with the .NET 10 SDK image, runs on the ASP.NET 10 runtime image, `USER 2003:2003`.
-  - `compose.yaml`: `name: tailshare-hub`, `network_mode: host`, `user: "2003:2003"`, `restart: unless-stopped`, the stack's `data/` mounted at `/data`, the host's `/var/run/tailscale/tailscaled.sock` and `/usr/bin/tailscale` mounted read-only.
+  - `compose.yaml`: `name: tailshare-hub`, `network_mode: host`, `user: "2003:2003"`, `restart: unless-stopped`, the stack's `data/` mounted at `/data`, the host's `/run/tailscale/` directory (long syntax, `create_host_path: false`) and `/usr/bin/tailscale` mounted read-only.
+    - The directory, not `tailscaled.sock`: tailscaled makes a new socket each time it starts, and a mounted socket file stays the old one.
+    - The host must keep that directory across Tailscale restarts (a `tailscaled.service` drop-in with `RuntimeDirectoryPreserve=yes`; systemd otherwise recreates it), and Docker must start after tailscaled, which makes it at boot.
+    - `/usr/bin/tailscale` stays a file mount: after a Tailscale update the container runs the old CLI until it is recreated or restarted, which `status` and `whois` tolerate.
   - The hub finds its own address from Tailscale at runtime, so the compose file carries none.
 
 ### Deploying on the server (its own session)
